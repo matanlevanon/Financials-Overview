@@ -19,6 +19,7 @@
 //   ALERT_LOW_BALANCE           -> default 500
 //   SYNC_DAYS                   -> days of transaction history, default 30
 
+import { withSecurityHeaders, publicError } from "./vendor/worker-security/dist/index.js";
 const SESSION_COOKIE = "fin_sess";
 const STATE_COOKIE = "fin_oauth_state";
 const SESSION_DAYS = 30;
@@ -67,6 +68,11 @@ const json = (data, status = 200) =>
     status,
     headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }
   });
+
+// A Plaid error with a Plaid code keeps Plaid's own message, which is written for users.
+// Anything else shows an error id, and the detail goes to the log.
+const plaidError = (err) =>
+  json({ error: publicError(err, undefined, (e) => (e && e.code ? e.message : null)).message }, 502);
 
 const html = (body, status = 200) =>
   new Response(body, {
@@ -1989,7 +1995,7 @@ svg{width:18px;height:18px}
 
 /* ---------------------------------------------------------------- routing */
 
-export default {
+const worker = {
   async scheduled(controller, env, ctx) {
     ctx.waitUntil(
       syncNow(env)
@@ -2081,7 +2087,7 @@ export default {
         const r = await plaid(env, "/link/token/create", params);
         return json({ link_token: r.link_token, update: Boolean(body.item_id) });
       } catch (err) {
-        return json({ error: err.message }, 502);
+        return plaidError(err);
       }
     }
 
@@ -2117,7 +2123,7 @@ export default {
 
         return json({ ok: true, institution });
       } catch (err) {
-        return json({ error: err.message }, 502);
+        return plaidError(err);
       }
     }
 
@@ -2213,7 +2219,7 @@ export default {
       try {
         await postSlack(url, `${tag}Test from rule "${row.name}". Matching transactions will post here.`);
       } catch (err) {
-        return json({ error: err.message }, 502);
+        return plaidError(err);
       }
       return json({ ok: true });
     }
@@ -2285,7 +2291,7 @@ export default {
       try {
         return json(await syncNow(env));
       } catch (err) {
-        return json({ error: err.message }, 502);
+        return plaidError(err);
       }
     }
 
@@ -2295,5 +2301,13 @@ export default {
     }
 
     return new Response("Not found", { status: 404 });
+  }
+};
+
+// Every answer leaves with the kit headers: HSTS, nosniff, and the base CSP on HTML.
+export default {
+  scheduled: (controller, env, ctx) => worker.scheduled(controller, env, ctx),
+  async fetch(request, env) {
+    return withSecurityHeaders(await worker.fetch(request, env));
   }
 };

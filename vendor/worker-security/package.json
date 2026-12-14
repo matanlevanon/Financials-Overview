@@ -1,0 +1,58 @@
+{
+  "name": "@mtn/worker-security",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "MTN's shared security kit for Cloudflare Workers: headers, stored files, attempt counters, tokens, inbound webhooks and mail, CSV cells, public errors, rate limits and PDF rendering. Vendored copy: edit the kit in MTN Planning, then sync again.",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./headers": {
+      "types": "./dist/headers.d.ts",
+      "default": "./dist/headers.js"
+    },
+    "./files": {
+      "types": "./dist/files.d.ts",
+      "default": "./dist/files.js"
+    },
+    "./attempts": {
+      "types": "./dist/attempts.d.ts",
+      "default": "./dist/attempts.js"
+    },
+    "./tokens": {
+      "types": "./dist/tokens.d.ts",
+      "default": "./dist/tokens.js"
+    },
+    "./inbound": {
+      "types": "./dist/inbound.d.ts",
+      "default": "./dist/inbound.js"
+    },
+    "./output": {
+      "types": "./dist/output.d.ts",
+      "default": "./dist/output.js"
+    },
+    "./rate-limit": {
+      "types": "./dist/rate-limit.d.ts",
+      "default": "./dist/rate-limit.js"
+    },
+    "./pdf": {
+      "types": "./dist/pdf.d.ts",
+      "default": "./dist/pdf.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src",
+    "README.md"
+  ],
+  "peerDependencies": {
+    "hono": ">=4"
+  },
+  "peerDependenciesMeta": {
+    "hono": {
+      "optional": true
+    }
+  }
+}
