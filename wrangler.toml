@@ -2,6 +2,11 @@ name = "finance-overview"
 main = "worker.js"
 compatibility_date = "2026-08-01"
 
+# The Inter font and its licence. Cloudflare serves this folder without calling
+# the Worker, so its headers are in public/_headers. Nothing private goes here.
+[assets]
+directory = "./public"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "finance-overview"
@@ -26,5 +31,5 @@ crons = ["0 4 * * *"]
 #   ALERT_LARGE_TX         default 1000
 #   ALERT_LOW_BALANCE      default 500
 #   ALERT_PREFIX           label prepended to Slack alerts
-#   SYNC_DAYS              days of transaction history, default 30
+#   SYNC_DAYS              days of transaction history, default 180
 #   PLAID_ENV              production (default) or sandbox

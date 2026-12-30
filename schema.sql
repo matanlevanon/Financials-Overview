@@ -42,7 +42,10 @@ CREATE TABLE IF NOT EXISTS plaid_items (
   item_id TEXT PRIMARY KEY,
   access_token TEXT NOT NULL,
   institution TEXT,
-  added_at TEXT NOT NULL
+  added_at TEXT NOT NULL,
+  last_error TEXT,             -- code of the last failed sync, NULL when the bank syncs
+  logo TEXT,                   -- the bank's logo from Plaid, a base64 PNG. Served by /api/logo/<item id>
+  brand_color TEXT             -- the bank's colour from Plaid, #rrggbb
 );
 
 -- Investment holdings, one row per account+security. Replaced wholesale each
@@ -73,7 +76,7 @@ CREATE TABLE IF NOT EXISTS category_overrides (
 -- transactions. An empty column matches anything. The Worker also creates this
 -- table on first use, so an existing database needs no manual step.
 -- currency: NULL any, 'USD' exactly, '!USD' anything except. direction: NULL, 'in', 'out'.
--- webhook: NULL posts to SLACK_WEBHOOK_URL.
+-- min_amount is in dollars. webhook: NULL posts to SLACK_WEBHOOK_URL.
 CREATE TABLE IF NOT EXISTS alert_rules (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL,
@@ -88,4 +91,32 @@ CREATE TABLE IF NOT EXISTS alert_rules (
   webhook TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
+);
+
+-- The Worker creates the three tables below on first use, so an existing
+-- database needs no manual step.
+
+-- Your own names for accounts and cards, set in the Account nicknames dialog.
+CREATE TABLE IF NOT EXISTS account_nicknames (
+  account_id TEXT PRIMARY KEY,
+  nickname TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+-- Categories you add in the Categories dialog. spending 0 keeps one out of the
+-- spend totals, the way transfers are.
+CREATE TABLE IF NOT EXISTS custom_categories (
+  key TEXT PRIMARY KEY,
+  label TEXT NOT NULL,
+  spending INTEGER NOT NULL DEFAULT 1,
+  color TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+-- One row per currency your accounts hold besides the dollar, as units per
+-- dollar (USD_EUR 0.92). Refreshed on the daily cron.
+CREATE TABLE IF NOT EXISTS fx_rates (
+  pair TEXT PRIMARY KEY,
+  rate REAL NOT NULL,
+  fetched_at TEXT NOT NULL
 );

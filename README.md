@@ -8,9 +8,9 @@ A self-hosted dashboard for your own bank accounts. You deploy your own copy. Yo
 
 ## What this is
 
-One page showing every account you own. Balances, credit cards, spending by category, top merchants, recurring charges, investment holdings, and a transaction list you filter by clicking.
+One page showing every account you own. Net worth, balances, credit cards, loans, spending by category, top merchants, recurring charges, investment holdings, and a transaction list you search and filter by clicking.
 
-The tiles pack into three columns and the transaction list holds the right third of the screen, scrolling on its own so the tiles stay in place. On a phone everything stacks into one column under an app-style header, with a menu for the actions and a light/dark switch that remembers your choice.
+The totals sit in one strip on top. Spending, recurring charges, merchants and transactions fill the main column, with accounts and holdings beside it. On a phone everything stacks into one column under a fixed top bar. The Menu holds the actions and a light/dark switch that remembers your choice.
 
 Everything runs on Cloudflare's free tier. A daily cron job pulls fresh data from your banks through Plaid, writes to a private D1 database, and the dashboard reads from there. Sign-in uses Google, restricted to an email allowlist you control.
 
@@ -29,7 +29,13 @@ Every account, category and merchant row is a filter. Filters combine, so one ca
 
 ![Two filters active, one card and one category](docs/filtered.png)
 
-Plaid guesses a category for each merchant and sometimes gets it wrong. Set the category once and every transaction from that merchant follows, past and future.
+Pick a period: 7 days, this month, 30 days, 6 months or this year. **Compare** puts each figure next to the same number of days before it. Balances are always today's.
+
+Give any account or card a nickname. It replaces the bank's name across the page and in Slack alerts, next to the last 4 digits. Leave it blank to go back to the bank's name.
+
+![The account nicknames dialog](docs/nicknames.png)
+
+Plaid guesses a category for each merchant and sometimes gets it wrong. Set the category once, from the dialog or from the transaction itself, and every transaction from that merchant follows, past and future. Add your own categories when none of the built-in ones fit.
 
 ![The categories dialog](docs/categories.png)
 
@@ -47,7 +53,7 @@ Sign-in is restricted to the email addresses you allowlist.
 
 <img src="docs/login.png" alt="Sign in" width="520">
 
-On a phone the three columns stack into one and the header becomes an app bar. The round button switches between light and dark, and the page remembers your choice. The menu holds Link a bank, Sync now, Credit limits, Categories and Alerts. Tap targets are sized for a thumb and the text reads without zooming. Same data, same filters.
+On a phone the columns stack into one, and Sync now and the menu stay on top. The menu holds Link a bank, Credit limits, Account nicknames, Categories, Alerts and the light/dark switch. Recurring, merchants and holdings open as sheets. Tap targets are sized for a thumb and the text reads without zooming. Same data, same filters.
 
 <p>
   <img src="docs/mobile.png" alt="Mobile layout in dark mode" width="250">
@@ -94,6 +100,22 @@ wrangler deploy
 
 Open the deployed URL, sign in, and click Link a bank. Plaid Link runs in the browser and handles two-factor prompts. Your bank credentials go to Plaid and never touch this app.
 
+## Try it with demo data
+
+No accounts and no Cloudflare login needed. Node 22.13 or newer:
+
+```bash
+node test/serve.mjs
+```
+
+Open the address it prints. Every figure is invented. Syncing and linking are off.
+
+## Updating an existing copy
+
+Pull and run `wrangler deploy`. The Worker adds the tables and columns it needs on first use, so there is no database step. If your `wrangler.toml` has your own `database_id` in it, keep that and add the `[assets]` block from this one, or the fonts do not load.
+
+The minimum amount on an alert rule is now in dollars. Before, it was compared in the transaction's own currency.
+
 ## Investment holdings
 
 Brokerage accounts break out position by position, with value, share of the portfolio, and gain against cost basis.
@@ -104,11 +126,17 @@ Not every institution offers the investments product. When one declines, the syn
 
 ## How the numbers are calculated
 
-Most of the work here went into not showing confident numbers that are wrong. Four decisions worth knowing:
+Most of the work here went into not showing confident numbers that are wrong. The decisions worth knowing:
 
-**Net worth subtracts card debt.** A credit card balance is money you owe. Summing every account balance into one figure adds your debt to your assets. The headline nets them.
+**Net worth subtracts card debt and loans.** A credit card balance is money you owe. Summing every account balance into one figure adds your debt to your assets. The headline nets them.
 
 **Card payments are excluded from spending.** Paying a card off appears twice in Plaid data, once leaving the bank account and once arriving at the card. Counted as spending, one monthly payment cycle dwarfs real purchases. Transfers are tagged and stripped from every spending calculation.
+
+**Refunds lower spending in the month they arrive.** Money back in a spending category counts against it. Income and uncategorised deposits never do.
+
+**Totals are in dollars.** Balances in another currency are converted at the European Central Bank's daily rate and shown next to the bank's own figure. A currency with no rate stays out of every total, and the page says so.
+
+**Old balances are marked.** A balance older than 36 hours carries its age, and a banner names each bank that stopped syncing, since when, and how to fix it.
 
 **Utilisation ignores cards with unknown limits.** Some issuers report a credit line, some do not. Substituting the balance, or any other stand-in, invents a denominator. Cards without a known limit are left out of the percentage and reported separately, so you see what the number excludes.
 
@@ -123,7 +151,8 @@ Most of the work here went into not showing confident numbers that are wrong. Fo
 - The dashboard requires Google sign-in, limited to `ALLOWED_EMAILS`.
 - Session cookies are HMAC signed, HttpOnly, Secure, SameSite=Lax.
 - Plaid access tokens are stored in D1 rather than as Worker secrets, because they are created at runtime when you link a bank and a running Worker cannot write its own secrets. Anyone with access to your Cloudflare account can read them. Treat Cloudflare account access as read access to your linked accounts.
-- No analytics, no telemetry, no third-party scripts beyond Plaid Link.
+- No analytics, no telemetry, no third-party scripts beyond Plaid Link. The fonts are served by your own Worker.
+- Exchange rates come from frankfurter.app, with open.er-api.com as the fallback. Nothing about your accounts is sent.
 
 Review the code before you deploy it. This handles your bank data.
 
@@ -132,7 +161,8 @@ Review the code before you deploy it. This handles your bank data.
 - Single user per deployment. No multi-tenant mode.
 - Plaid Trial caps you at 10 linked institutions. Removing one does not free a slot.
 - US and Canadian banks only, through Plaid.
-- No currency conversion. A bank that holds several currencies shows one row in Where the money sits with a line per currency in its own money. The bank total counts only the dollar balance.
+- Totals are in dollars only. A bank that holds several currencies shows one row in dollars, with a line per account in its own money.
+- Bank logos come from Plaid. A bank Plaid has no logo for shows its initials.
 - Capital One does not report credit limits or available credit through Plaid. Enter those in the Credit limits dialog.
 - Chase and Capital One are OAuth institutions and need `PLAID_REDIRECT_URI`. Chase also requires a security questionnaire before granting OAuth access, and approval takes time.
 - Transaction history is limited to `SYNC_DAYS`, default 180.
@@ -146,10 +176,13 @@ Review the code before you deploy it. This handles your bank data.
 | `worker.js` | The whole application. Routes, sync, alerts, dashboard. |
 | `schema.sql` | D1 tables. Run once. |
 | `wrangler.toml` | Worker config, D1 binding, cron schedule. |
+| `public/` | The Inter font and its licence. Cloudflare serves it without calling the Worker. |
+| `vendor/` | Security helpers: headers, constant-time compare, safe error messages. |
+| `test/` | Demo data, a local demo server and the tests. Run them with `node --test test/dashboard.test.mjs`. |
 | `favicon.svg` | Icon, served from `/favicon.svg`. |
 | `SETUP.md` | Step by step setup. |
 | `docs/` | Landing page and screenshots. Published with GitHub Pages. |
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). The Inter font in `public/fonts` is under the SIL Open Font License, included next to it.

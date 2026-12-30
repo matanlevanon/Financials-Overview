@@ -110,8 +110,9 @@ After linking, Plaid spends a minute or two pulling history. A first sync often 
 
 Press **Sync now** and read the dashboard.
 
-- Money leaving an account shows negative and red. If signs are reversed, your provider uses the opposite convention. Flip the sign in `fetchItem` inside `worker.js`.
-- Cards with no reported limit read "Limit not reported by issuer". Open **Credit limits** and enter them from your statements.
+- Money leaving an account shows a minus, money arriving a green plus. If signs are reversed, your provider uses the opposite convention. Flip the sign in `fetchItem` inside `worker.js`.
+- Cards with no reported limit read "No limit reported". Open **Menu, Credit limits** and enter them from your statements.
+- Two accounts with the same name at the bank are hard to tell apart. Open **Menu, Account nicknames** and name them.
 
 After that the cron runs daily. Default is 04:00 UTC, set in `wrangler.toml`. Pick an hour that lands overnight where you live.
 
@@ -131,7 +132,7 @@ sync status line names the institution and the reason.
 
 Two kinds of alert post to Slack:
 
-- **Rules** you set in the dashboard. Open **Alerts**, add a rule, and pick what it matches: money in or out, account, currency, minimum amount, category, merchant text. Each rule can carry its own webhook to post to a different channel. Leave it blank to use the default one below.
+- **Rules** you set in the dashboard. Open **Alerts**, add a rule, and pick what it matches: money in or out, account, currency, minimum amount in dollars, category, merchant text. Each rule can carry its own webhook to post to a different channel. Leave it blank to use the default one below.
 - **Fixed alerts** for transactions above a threshold and cash balances below one, set with secrets.
 
 The default webhook:
@@ -150,7 +151,7 @@ Tune the thresholds with `ALERT_LARGE_TX` (default 1000) and `ALERT_LOW_BALANCE`
 
 Alerts are deduplicated. Large transactions fire once. Low balances fire once when an account drops below the line and rearm when it recovers. Rules fire once per transaction and only for transactions dated from three days before the rule was created. Use **Test** in the Alerts dialog to send a sample message.
 
-The `alert_rules` table is created on first use, so an existing deployment needs no migration.
+The Worker creates its newer tables and columns on first use, so an existing deployment needs no migration.
 
 ## Optional: custom domain
 
@@ -164,6 +165,8 @@ In the Cloudflare dashboard, open your Worker, then **Settings, Domains and Rout
 
 **Dashboard loads but is empty** No sync has run. Press **Sync now**. If the tables are missing, you skipped `--remote` in step 4.
 
-**A bank shows "Needs reconnect"** The bank ended the session, often after a password change or an expired two-factor grant. Open **Link a bank** and click **Reconnect** on that row.
+**The banner says a bank stopped syncing** The bank ended the session, often after a password change or an expired two-factor grant. Open **Link a bank** and click **Reconnect** on that row.
 
-**Balances look stale** Check the synced timestamp in the header. If the cron is not firing, confirm `[triggers]` survived your last deploy.
+**The page shows a system font** `wrangler.toml` is missing the `[assets]` block, or `public/` was not deployed.
+
+**Balances look stale** Check the last good sync in the header. If the cron is not firing, confirm `[triggers]` survived your last deploy.
