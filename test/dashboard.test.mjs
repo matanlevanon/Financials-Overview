@@ -120,3 +120,16 @@ test("every signed-in route refuses a missing session", async () => {
   assert.equal((await app.call("/sync/run", { method: "POST", signedIn: false })).status, 401);
   assert.ok(!(await (await app.call("/", { signedIn: false })).text()).includes("360 Checking"));
 });
+
+test("accounts and cards sort by amount or by bank, and the choice survives a reload", async () => {
+  const app = makeApp(), storage = {};
+  // Chase now holds the largest and the smallest card.
+  app.DB.raw.exec("UPDATE accounts SET balance = 9000 WHERE id = 'saph'");
+  const html = await app.html("/"), p = openPage(html, { now: NOW, storage });
+  const cards = (q) => q.$("cards").querySelectorAll(".acct").map((r) => r.dataset.acct);
+  assert.deepEqual(cards(p), ["saph", "plat", "vx", "free"]);
+  p.document.querySelector('[data-sort="bank"]').click();
+  for (const q of [p, openPage(html, { now: NOW, storage })]) assert.deepEqual(cards(q), ["plat", "vx", "saph", "free"]);
+  p.document.querySelector('[data-sort="amount"]').click();
+  assert.deepEqual(cards(p), ["saph", "plat", "vx", "free"]);
+});

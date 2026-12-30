@@ -31,6 +31,8 @@ Every account, category and merchant row is a filter. Filters combine, so one ca
 
 Pick a period: 7 days, this month, 30 days, 6 months or this year. **Compare** puts each figure next to the same number of days before it. Balances are always today's.
 
+Sort accounts and cards by amount or by bank. The page remembers your choice.
+
 Give any account or card a nickname. It replaces the bank's name across the page and in Slack alerts, next to the last 4 digits. Leave it blank to go back to the bank's name.
 
 ![The account nicknames dialog](docs/nicknames.png)

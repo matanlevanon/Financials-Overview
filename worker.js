@@ -1421,6 +1421,8 @@ button:disabled{opacity:.5;cursor:default}
   .kpi.spend{border-left:0}.kpi.spend,.kpi.credit{border-top:1px solid var(--color-line)}}
 
 /* accounts: a group header, then one button per account */
+.sortctl{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:13px;color:var(--color-muted)}
+.sortctl .pills button{padding:3px 11px}
 .agroup{margin-top:12px}
 .ahead{display:flex;align-items:center;gap:8px;width:100%;margin:0 0 4px;padding:7px 10px;border:0;border-radius:8px;
   background:var(--color-surface);color:var(--color-ink);font-size:13px;font-weight:600;text-align:left}
@@ -1674,6 +1676,8 @@ button.pill:hover{border-color:var(--color-muted)}
   .two>.card{flex:none}
   .card{padding:14px}
   .ahead{min-height:44px;font-size:14px}
+  .sortctl{font-size:14px}
+  .sortctl .pills{flex:1;display:grid;grid-template-columns:1fr 1fr}
   .acct{min-height:56px;grid-template-columns:36px minmax(0,1fr) auto;padding:8px 6px}
   .acct .bank{width:36px;height:36px}
   .acct-sub,.acct-note{font-size:13px}
@@ -1836,6 +1840,7 @@ button.pill:hover{border-color:var(--color-muted)}
     <section class="card" id="accounts" aria-labelledby="hAcct">
       <div class="card-head"><h2 id="hAcct">Accounts</h2><button class="btn-clear" id="clearAcct" data-clear="account">Clear</button></div>
       <div class="cap"><span id="subtitle"></span>. <span>Click one to filter the page.</span></div>
+      <div class="sortctl" id="sortctl"><span id="sortlabel">Sort by</span><div class="pills" role="group" aria-labelledby="sortlabel"><button data-sort="amount">Amount</button><button data-sort="bank">Bank</button></div></div>
       <div id="assets"></div><div id="cards"></div><div id="invest"></div><div id="loans"></div>
     </section>
     <div class="card psheet" id="holdCard">
@@ -2366,6 +2371,11 @@ function donut(slices,total){
 /* ---- the accounts panel ---- */
 const PHONE=matchMedia("(max-width:700px)");
 PHONE.addEventListener("change",()=>render());
+// Accounts and cards by amount, or by bank with the largest first inside each.
+let acctSort="amount";
+try{ if(localStorage.getItem("fin-acct-sort")==="bank") acctSort="bank"; }catch(e){}
+const byChoice=(bank,amount)=>(x,y)=>(acctSort==="bank"?bank(x).localeCompare(bank(y)):0)||amount(y)-amount(x);
+const sortAccts=l=>l.slice().sort(byChoice(bankName,a=>a.bal));
 const opened={cash:false,card:false,invest:false};
 // A bank that holds money in more than one currency (Wise, or a dollar account
 // next to a euro one) folds into one row. The row shows the dollar total. Each
@@ -2380,7 +2390,7 @@ function foldCurrencies(list){
     l.sort((x,y)=>(y.cur===HOME)-(x.cur===HOME)||y.bal-x.bal);
     groups.push({name:bankName(l[0]),total:l.reduce((n,a)=>n+a.bal,0),members:l});
   }
-  return groups.sort((x,y)=>y.total-x.total);
+  return groups.sort(byChoice(g=>bankName(g.members[0]),g=>g.total));
 }
 const acctVal=a=>a.out?esc(nativeMoney(a.native,a.cur)):money0(a.bal);
 function acctRow(a,o){
@@ -2423,6 +2433,8 @@ function pickedInside(key){
   return key!=="cash"||foldCurrencies(ACCOUNTS.filter(x=>kindOf(x)==="cash")).slice(CASH_FIRST).some(g=>g.members.some(m=>m.id===a.id));
 }
 function paintAccounts(cards,loans,cash,brokers){
+  for(const b of document.querySelectorAll("#sortctl [data-sort]")) press(b,b.dataset.sort===acctSort);
+
   // On a phone a long list starts short: three bank accounts, cards and investments closed.
   const group=(box,key,title,n,total,rows,first)=>{
     const el=document.getElementById(box);
@@ -2438,9 +2450,9 @@ function paintAccounts(cards,loans,cash,brokers){
   const on=a=>a.id===state.account, sum=l=>l.reduce((s,a)=>s+a.bal,0);
   const fold=l=>foldCurrencies(l).map(g=>({html:cashRow(g),on:g.members.some(on)}));
   group("assets","cash","Checking and savings",cash.length,sum(cash),fold(cash),CASH_FIRST);
-  group("cards","card","Credit cards",cards.length,sum(cards),cards.map(a=>({html:cardRow(a),on:on(a)})),0);
+  group("cards","card","Credit cards",cards.length,sum(cards),sortAccts(cards).map(a=>({html:cardRow(a),on:on(a)})),0);
   group("invest","invest","Investments",brokers.length,sum(brokers),fold(brokers),0);
-  group("loans","loan","Loans",loans.length,sum(loans),loans.map(a=>({on:on(a),
+  group("loans","loan","Loans",loans.length,sum(loans),sortAccts(loans).map(a=>({on:on(a),
     html:acctRow(a,{sel:on(a),dim:!on(a)&&!acctHasCat(a.id,state.category),val:acctVal(a),note:a.out?noRateTag:"loan"})})),0);
   if(!ACCOUNTS.length) document.getElementById("assets").innerHTML='<div class="empty">Nothing linked yet.</div>';
 }
@@ -2628,6 +2640,11 @@ function render(){
     ? chips.join("")+'<button class="clearall" data-clear="all">Clear all</button>' : "";
 }
 
+document.getElementById("sortctl").addEventListener("click",e=>{
+  const b=e.target.closest("[data-sort]"); if(!b) return;
+  acctSort=b.dataset.sort; try{ localStorage.setItem("fin-acct-sort",acctSort); }catch(x){}
+  render();
+});
 document.getElementById("periodbar").addEventListener("click",e=>{
   const p=e.target.closest("[data-period]");
   if(p){ PERIOD.key=p.dataset.period; savePeriod(); render(); return; }
